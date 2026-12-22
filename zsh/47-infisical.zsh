@@ -34,12 +34,12 @@
 # at login time: once logged in the CLI uses the domain it recorded and ignores
 # this, so `secrets-status` reports the recorded one. setup.sh writes the same
 # export for bash.
-export INFISICAL_API_URL=${INFISICAL_API_URL:-https://infisical.deviantgeek.io}
+export INFISICAL_API_URL=${INFISICAL_API_URL:-https://infisical.shrinkled.com/api}
 
 # Assigned only when unset, so exporting an empty INFISICAL_PROJECT_ID before
 # the shell starts turns Infisical off for that machine. Using := here would
 # substitute the default over the empty value and re-enable it.
-: ${INFISICAL_PROJECT_ID=3abbe79b-4cd2-4e68-9e76-4e59d8865f92}
+: ${INFISICAL_PROJECT_ID=aaafcd3b-1116-4ae9-9894-effae0236df5}
 : ${INFISICAL_CACHE:=$HOME/.cache/infisical/env}
 
 # 0 means every shell fetches, and the cache is only a fallback for when the
@@ -535,4 +535,11 @@ _infisical_load_at_startup() {
   fi
 }
 
-_infisical_load_at_startup
+# Set INFISICAL_LOAD_AT_STARTUP=0 before the shell starts and it fetches no
+# secrets and syncs no ssh files on its own; secrets-refresh and
+# secrets-ssh-sync still do it by hand.
+: ${INFISICAL_LOAD_AT_STARTUP:=1}
+
+if (( INFISICAL_LOAD_AT_STARTUP )); then
+  _infisical_load_at_startup
+fi

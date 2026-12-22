@@ -53,7 +53,7 @@ print "== bare infisical login finds the server =="
 # printenv rather than a parameter expansion: the CLI is a child process, so
 # only an exported value counts.
 out=$(in_shell /tmp/c-url 'printenv INFISICAL_API_URL')
-check "INFISICAL_API_URL exported" "$out" "https://infisical.deviantgeek.io"
+check "INFISICAL_API_URL exported" "$out" "https://infisical.shrinkled.com/api"
 
 out=$(in_shell /tmp/c-url3 'printenv INFISICAL_API_URL' INFISICAL_API_URL=https://pinned.example.test)
 check "an INFISICAL_API_URL set beforehand is kept" "$out" "https://pinned.example.test"
@@ -132,6 +132,18 @@ check "secrets-forget deletes cache" "$([[ -f /tmp/c-cycle/env ]] && print yes |
 
 out=$(in_shell /tmp/c-cycle/env 'secrets-forget; secrets-refresh >/dev/null; print "$GITHUB_TOKEN"')
 check "secrets-refresh refetches and reloads" "$out" "stub-github-token-not-a-real-pat"
+
+print "== startup loading can be switched off =="
+
+rm -rf /tmp/c-off; mkdir -p /tmp/c-off
+out=$(in_shell /tmp/c-off/env 'print "${GITHUB_TOKEN:-unset}"; whence -w secrets-refresh' \
+  INFISICAL_LOAD_AT_STARTUP=0 INFISICAL_SSH_DIR=/tmp/c-off/ssh STUB_INFISICAL_CALLS=/tmp/c-off/log)
+check "no secrets are loaded" "${out%%$'\n'*}" "unset"
+check "the CLI is never called" \
+  "$([[ -e /tmp/c-off/log ]] && print called || print silent)" "silent"
+check "no ssh files are written" \
+  "$([[ -e /tmp/c-off/ssh ]] && print present || print absent)" "absent"
+check "the manual commands are still there" "${out##*$'\n'}" "secrets-refresh: function"
 
 print "== every shell fetches by default =="
 
@@ -280,6 +292,46 @@ check "warns that the session expired" "$out" "1"
 out=$(in_shell /tmp/c-expired/env 'secrets-refresh 2>&1 >/dev/null' STUB_INFISICAL_EXPIRED=1 2>&1)
 check "secrets-refresh names the real cause" \
   "$(print -r -- "$out" | grep -c 'session expired')" "1"
+
+print "== revoked keys are stripped from authorized_keys =="
+
+# Runs with startup loading off throughout: revoking a key must not depend on
+# reaching, or being logged in to, the secrets server.
+REVOKED=/opt/dotfiles/zsh/ssh-revoked-keys
+revoked_line() { grep -v '^#' "$REVOKED" | sed -n "${1}p" }
+purge() {
+  in_shell /tmp/c-revoked/env 'true' INFISICAL_LOAD_AT_STARTUP=0 SSH_AUTHORIZED_KEYS="$1"
+}
+
+AK=/tmp/c-revoked/authorized_keys
+rm -rf /tmp/c-revoked; mkdir -p /tmp/c-revoked
+{
+  print 'ssh-ed25519 AAAAC3KeptFirst first@host'
+  revoked_line 1
+  print 'from="10.0.0.1",no-pty '"$(revoked_line 2 | cut -d' ' -f1,2)"' renamed comment'
+  print 'ssh-ed25519 AAAAC3KeptLast last@host'
+} > "$AK"
+chmod 644 "$AK"
+purge "$AK"
+
+check "revoked keys are gone, with options or a different comment" \
+  "$(cat "$AK")" $'ssh-ed25519 AAAAC3KeptFirst first@host\nssh-ed25519 AAAAC3KeptLast last@host'
+check "the rewritten file is private" "$(stat -c %a "$AK")" "600"
+
+before=$(stat -c '%i %Y' "$AK")
+purge "$AK" >/dev/null
+check "a file with no revoked key is left untouched" "$(stat -c '%i %Y' "$AK")" "$before"
+
+# Sourced directly because in_shell discards what startup prints.
+revoked_line 1 > "$AK"
+out=$(env INFISICAL_LOAD_AT_STARTUP=0 SSH_AUTHORIZED_KEYS="$AK" \
+  zsh -c "setopt noclobber; source $ZSHRC 2>/dev/null" | grep -c 'removed 1 revoked key(s)')
+check "a file holding only revoked keys is emptied" "$(wc -c < "$AK" | tr -d ' ')" "0"
+check "and the shell says what it removed" "$out" "1"
+
+purge /tmp/c-revoked/absent >/dev/null
+check "no authorized_keys is created where there was none" \
+  "$([[ -e /tmp/c-revoked/absent ]] && print present || print absent)" "absent"
 
 print "== ssh key files =="
 

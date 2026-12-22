@@ -28,8 +28,8 @@ esac
 
 # Self-hosted Infisical instance that supplies this machine's secrets and keys.
 # Project "secret-management"; override any of these to bootstrap from elsewhere.
-INFISICAL_API_URL="${INFISICAL_API_URL:-https://infisical.deviantgeek.io}"
-INFISICAL_PROJECT_ID="${INFISICAL_PROJECT_ID:-3abbe79b-4cd2-4e68-9e76-4e59d8865f92}"
+INFISICAL_API_URL="${INFISICAL_API_URL:-https://infisical.shrinkled.com/api}"
+INFISICAL_PROJECT_ID="${INFISICAL_PROJECT_ID:-aaafcd3b-1116-4ae9-9894-effae0236df5}"
 
 # The project holds one environment per machine, slugged with that machine's
 # short hostname, falling back to "default" — same rule as zsh/47-infisical.zsh,
@@ -323,7 +323,7 @@ printf '\n\nSetting up SSH ...\n\n'
 mkdir -p "$TARGET_HOME/.ssh"
 chmod 700 "$TARGET_HOME/.ssh"
 
-EXPECTED_HASH="d643d716d3634675fdc037e9434bb6f9cd66eb203b7a0cc8af3399a5112845fe"
+EXPECTED_HASH="89fd92f3244ec497c785fa705189d73c191ac14b3658de078371f182bcf4435b"
 curl -fsSL https://raw.githubusercontent.com/chadgrant/dotfiles/refs/heads/master/authorized_keys -o /tmp/ak
 echo "$EXPECTED_HASH  /tmp/ak" | sha256sum -c || exit 1
 mv /tmp/ak "$TARGET_HOME/.ssh/authorized_keys"
@@ -377,20 +377,12 @@ if [ -z "${SSH_AUTH_SOCK:-}" ]; then
   eval "$(ssh-agent -s)"
 fi
 
-# Add the target user's key to this agent
-if ! ssh-add -l >/dev/null 2>&1; then
-  ssh-add "$TARGET_HOME/.ssh/id_rsa"
-fi
-
-#configure keychain (Linux only; macOS uses Apple keychain via ssh-agent)
+#configure keychain (Linux only)
 
 if [ "$OS" = "Linux" ]; then
   if ! grep -q 'keychain --eval' "$TARGET_HOME/.bash_profile" 2>/dev/null; then
-    echo "eval \`keychain --eval --agents ssh id_rsa\`" >> "$TARGET_HOME/.bash_profile"
+    echo "eval \`keychain --eval --agents ssh\`" >> "$TARGET_HOME/.bash_profile"
   fi
-elif [ "$OS" = "Darwin" ]; then
-  # Use macOS keychain to store passphrase
-  ssh-add --apple-use-keychain "$TARGET_HOME/.ssh/id_rsa" 2>/dev/null || true
 fi
 
 
