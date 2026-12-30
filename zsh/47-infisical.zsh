@@ -13,8 +13,8 @@
 #
 # Two kinds of secret, kept apart by where they live in the project. Secrets at
 # the root path become environment variables. Secrets in the ssh folder become
-# files in ~/.ssh, one per secret, named by the secret's key: "id_rsa.pub"
-# becomes ~/.ssh/id_rsa.pub. Public keys are written 644 and everything else
+# files in ~/.ssh, one per secret, named by the secret's key: "id_ed25519.pub"
+# becomes ~/.ssh/id_ed25519.pub. Public keys are written 644 and everything else
 # 600, and ~/.ssh itself 700. ~/.ssh is rewritten whenever the cache is
 # refetched, so local edits to files that are also in the project do not
 # survive. Those modes are re-asserted on every shell, whether or not anything
@@ -70,7 +70,7 @@ export INFISICAL_API_URL=${INFISICAL_API_URL:-https://infisical.shrinkled.com/ap
 
 # Key material lives in its own folder, one secret per file: the secret's key
 # is the file name and its value is the file body, so a secret called
-# "id_rsa.pub" becomes ~/.ssh/id_rsa.pub. A separate folder is what makes that
+# "id_ed25519.pub" becomes ~/.ssh/id_ed25519.pub. A separate folder is what makes that
 # safe — at the root path a secret named "config" would become an environment
 # variable, and the name exclusion below only catches names starting SSH_.
 : ${INFISICAL_SSH_PATH:=/ssh}
@@ -273,7 +273,7 @@ _infisical_ssh_mode_for() {
 
 # True when a file the last sync wrote is no longer on disk.
 #
-# Deleting ~/.ssh/id_rsa does not make the secrets cache stale, so without this
+# Deleting ~/.ssh/id_ed25519 does not make the secrets cache stale, so without this
 # the file would stay missing until the cache aged out — up to twelve hours of
 # a machine having no key and no explanation. This is a stat of a few names, so
 # it costs nothing on the shells where everything is present.

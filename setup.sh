@@ -345,20 +345,6 @@ case "$sync_rc" in
      exit 1 ;;
 esac
 
-# Only meaningful if the project actually carries a key by this name.
-if [ -f "$TARGET_HOME/.ssh/id_rsa" ]; then
-  if ! grep -q -- "-----BEGIN .*PRIVATE KEY-----" "$TARGET_HOME/.ssh/id_rsa"; then
-    echo "$INFISICAL_SSH_PATH/id_rsa does not contain a private key." >&2
-    exit 1
-  fi
-
-  # -P "" verifies an unencrypted key without ever blocking on a prompt. A
-  # passphrase-protected key fails this and that is fine — keychain asks later.
-  if ! ssh-keygen -y -P "" -f "$TARGET_HOME/.ssh/id_rsa" >/dev/null 2>&1; then
-    echo "Private key is passphrase-protected; keychain will prompt on first use."
-  fi
-fi
-
 if [ "$OS" = "Darwin" ]; then
   sudo chown -R "$TARGET_USER:staff" "$TARGET_HOME/.ssh"
 else
